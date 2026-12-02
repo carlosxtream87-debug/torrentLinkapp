@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>TorrentLinks AI</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor Icons (Android / Material style crisp icons) -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            android: {
+              bg: '#0b1120',
+              surface: '#111827',
+              card: '#1e293b',
+              accent: '#10b981', // Emerald / Magnet Green
+              accentHover: '#059669',
+              secondary: '#38bdf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Ajustes específicos para WebView Android e teclados virtuais */
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Scrollbar discreta para listas e chat */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .chat-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .chat-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 9999px;
+    }
+
+    /* Animação de entrada das mensagens */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .msg-animate {
+      animation: slideUpFade 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Animação dos pontinhos de digitação */
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .dot-1 { animation: bounceDot 1.4s infinite ease-in-out both; animation-delay: -0.32s; }
+    .dot-2 { animation: bounceDot 1.4s infinite ease-in-out both; animation-delay: -0.16s; }
+    .dot-3 { animation: bounceDot 1.4s infinite ease-in-out both; }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full max-w-2xl mx-auto bg-[#0b1120] border-x border-slate-800/60 shadow-2xl select-none">
+
+  <!-- ==================== TOP APP BAR (ANDROID STYLE) ==================== -->
+  <header class="shrink-0 z-20 bg-[#111827]/95 backdrop-blur-md border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-3 min-w-0">
+      <!-- Botão Voltar para Index (visível apenas na aba Chat) -->
+      <button
+        id="btnBackToHome"
+        title="Voltar ao Início"
+        aria-label="Voltar ao Início"
+        class="hidden p-2 rounded-full text-slate-300 hover:text-emerald-400 hover:bg-slate-800/80 active:scale-95 transition shrink-0"
+      >
+        <i class="ph-bold ph-arrow-left text-xl"></i>
+      </button>
+
+      <!-- Ícone do App -->
+      <div id="appLogoIcon" class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/50 shrink-0 cursor-pointer">
+        <i class="ph-bold ph-magnet text-white text-xl"></i>
+      </div>
+
+      <!-- Título & Status -->
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="font-bold text-base tracking-tight text-slate-100 truncate">TorrentLinks AI</h1>
+          <span id="demoBadge" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            Demo
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-slate-400">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="statusText" class="truncate">Aguardando chave API</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ações do Cabeçalho -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Botão Limpar Histórico -->
+      <button
+        id="btnClearChat"
+        title="Limpar conversa"
+        aria-label="Limpar conversa"
+        class="p-2.5 rounded-full text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 active:scale-95 transition"
+      >
+        <i class="ph ph-trash text-xl"></i>
+      </button>
+
+      <!-- Botão Configurações (Engrenagem) -->
+      <button
+        id="btnOpenSettings"
+        title="Configurações da API"
+        aria-label="Configurações da API"
+        class="relative p-2.5 rounded-full text-slate-300 hover:text-emerald-400 hover:bg-slate-800/80 active:scale-95 transition"
+      >
+        <i class="ph ph-gear text-xl"></i>
+        <span id="settingsAlertDot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#111827]"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== BANNER DE AVISO (SEM CHAVE API) ==================== -->
+  <div id="apiWarningBanner" class="hidden shrink-0 bg-amber-500/10 border-b border-amber-500/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 text-xs text-amber-200">
+      <i class="ph-fill ph-warning-circle text-amber-400 text-base shrink-0"></i>
+      <span>Chave API não configurada.</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnBannerDemo" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+        Usar Demo
+      </button>
+      <button id="btnBannerConfig" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-95 transition">
+        Configurar
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 1: INDEX / HOME SCREEN ==================== -->
+  <section id="homeView" class="flex-1 overflow-y-auto chat-scroll px-4 py-5 space-y-6">
+    <!-- Hero / Buscador Principal -->
+    <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 p-5 space-y-4 shadow-xl">
+      <div class="space-y-1">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+          <i class="ph-fill ph-sparkle"></i> Motor IA • BitTorrent
+        </span>
+        <h2 class="text-xl font-bold text-white tracking-tight pt-1">
+          O que você quer baixar hoje?
+        </h2>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Encontre magnet links verificados, distros Linux, mídias 4K e dicas de clientes torrent direto no seu Android.
+        </p>
+      </div>
+
+      <!-- Barra de Busca Rápida na Home -->
+      <form id="homeSearchForm" class="flex items-center gap-2">
+        <div class="flex-1 bg-slate-950/90 border border-slate-700/90 focus-within:border-emerald-500 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 transition">
+          <i class="ph ph-magnifying-glass text-slate-400 text-lg shrink-0"></i>
+          <input
+            id="homeSearchInput"
+            type="text"
+            placeholder="Ex: Ubuntu 24.04 ISO, Filmes 4K HEVC..."
+            class="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          aria-label="Buscar com IA"
+          class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm flex items-center gap-1.5 shrink-0 shadow-lg shadow-emerald-950/40 active:scale-95 transition"
+        >
+          <span>Buscar</span>
+          <i class="ph-bold ph-arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Botão Continuar Chat Existente -->
+      <button
+        id="btnContinueChat"
+        type="button"
+        class="w-full py-2.5 px-4 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 flex items-center justify-between active:scale-98 transition"
+      >
+        <span class="flex items-center gap-2">
+          <i class="ph-fill ph-chat-teardrop-text text-emerald-400 text-base"></i>
+          <span id="continueChatLabel">Abrir conversa atual</span>
+        </span>
+        <i class="ph-bold ph-caret-right text-slate-400"></i>
+      </button>
+    </div>
+
+    <!-- Grid de Categorias (Android Cards) -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Explorar Categorias</h3>
+        <span class="text-[11px] text-slate-500">Toque para iniciar</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          data-prompt="Liste as melhores distros Linux leves e atualizadas com magnet links oficiais."
+          class="home-cat-btn text-left p-4 rounded-3xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/40 active:scale-95 transition space-y-2.5"
+        >
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+            <i class="ph-bold ph-linux-logo text-xl"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-100">Sistemas & ISOs</p>
+            <p class="text-[11px] text-slate-400 line-clamp-1">Ubuntu, Mint, Debian, Arch</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-prompt="Quais são os melhores filmes e documentários em domínio público 4K/1080p disponíveis via torrent com magnet link?"
+          class="home-cat-btn text-left p-4 rounded-3xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-sky-500/40 active:scale-95 transition space-y-2.5"
+        >
+          <div class="w-10 h-10 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+            <i class="ph-bold ph-film-strip text-xl"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-100">Filmes & 4K</p>
+            <p class="text-[11px] text-slate-400 line-clamp-1">Codecs HEVC, AV1 e Open Movies</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-prompt="Recomende jogos indie gratuitos e open-source distribuídos oficialmente via torrent com magnet links."
+          class="home-cat-btn text-left p-4 rounded-3xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-purple-500/40 active:scale-95 transition space-y-2.5"
+        >
+          <div class="w-10 h-10 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center">
+            <i class="ph-bold ph-game-controller text-xl"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-100">Jogos Indie</p>
+            <p class="text-[11px] text-slate-400 line-clamp-1">Freeware, Mods e Open-Source</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-prompt="Quais são os melhores clientes torrent para Android (LibreTorrent, Flud, BiglyBT) e como otimizar a velocidade?"
+          class="home-cat-btn text-left p-4 rounded-3xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/40 active:scale-95 transition space-y-2.5"
+        >
+          <div class="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+            <i class="ph-bold ph-android-logo text-xl"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-100">Apps Android</p>
+            <p class="text-[11px] text-slate-400 line-clamp-1">LibreTorrent, Flud e Trackers</p>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Magnet Links Recentes Extraídos do Chat -->
+    <div id="recentMagnetsSection" class="hidden space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Magnets Recentes</h3>
+        <span id="recentMagnetsCount" class="text-[11px] text-emerald-400 font-medium">0 salvos</span>
+      </div>
+      <div id="recentMagnetsList" class="space-y-2">
+        <!-- Preenchido dinamicamente via JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: ÁREA DE MENSAGENS DO CHAT ==================== -->
+  <main id="chatContainer" class="hidden flex-1 overflow-y-auto chat-scroll px-3.5 py-4 space-y-4 select-text">
+    <!-- As mensagens são inseridas dinamicamente via JS -->
+  </main>
+
+  <!-- ==================== BARRA INFERIOR FIXA DO CHAT (CHIPS + INPUT) ==================== -->
+  <footer id="chatFooter" class="hidden shrink-0 bg-[#111827] border-t border-slate-800 pt-2 pb-3 px-3 space-y-2 z-20">
+    <!-- Chips de Sugestão Rápida (Scroll horizontal fluido para polegar) -->
+    <div id="quickChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <button type="button" data-prompt="Quais são as melhores distros Linux leves em ISO via torrent com magnet link?" class="chip-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-300 active:scale-95 transition flex items-center gap-1.5">
+        <i class="ph ph-linux-logo text-emerald-400"></i> Distros Linux ISO
+      </button>
+      <button type="button" data-prompt="Me recomende filmes clássicos em domínio público 4K/1080p disponíveis via torrent e explique os codecs." class="chip-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-300 active:scale-95 transition flex items-center gap-1.5">
+        <i class="ph ph-film-strip text-sky-400"></i> Top filmes 4K
+      </button>
+      <button type="button" data-prompt="Sugira jogos indie gratuitos ou open-source distribuídos oficialmente via BitTorrent." class="chip-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-300 active:scale-95 transition flex items-center gap-1.5">
+        <i class="ph ph-game-controller text-purple-400"></i> Jogos Indie
+      </button>
+      <button type="button" data-prompt="Como configurar o qBittorrent no Android ou PC para velocidade máxima e privacidade (port forwarding, trackers, DHT)?" class="chip-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-300 active:scale-95 transition flex items-center gap-1.5">
+        <i class="ph ph-sliders-horizontal text-amber-400"></i> Configurar qBittorrent
+      </button>
+    </div>
+
+    <!-- Caixa de Entrada de Texto (Material You Pill Input) -->
+    <form id="chatForm" class="flex items-end gap-2">
+      <div class="flex-1 bg-slate-800/90 border border-slate-700 focus-within:border-emerald-500/70 rounded-3xl px-4 py-2 flex items-center transition">
+        <textarea
+          id="userInput"
+          rows="1"
+          placeholder="Buscar torrents, magnet links ou ajuda..."
+          class="w-full bg-transparent text-sm text-slate-100 placeholder-slate-400 focus:outline-none resize-none max-h-28 leading-5"
+        ></textarea>
+      </div>
+
+      <button
+        id="btnSend"
+        type="submit"
+        aria-label="Enviar mensagem"
+        class="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-950/40 active:scale-90 transition"
+      >
+        <i class="ph-bold ph-paper-plane-right text-lg"></i>
+      </button>
+    </form>
+  </footer>
+
+  <!-- ==================== BOTTOM NAVIGATION BAR (ANDROID MATERIAL YOU) ==================== -->
+  <nav class="shrink-0 bg-[#0f172a] border-t border-slate-800/90 px-6 py-1.5 flex items-center justify-around z-20">
+    <button
+      id="navTabHome"
+      type="button"
+      class="flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-emerald-400 transition"
+    >
+      <div id="navPillHome" class="px-4 py-1 rounded-full bg-emerald-500/15 transition">
+        <i class="ph-fill ph-house text-lg"></i>
+      </div>
+      <span class="text-[11px] font-semibold">Início</span>
+    </button>
+
+    <button
+      id="navTabChat"
+      type="button"
+      class="relative flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-slate-400 hover:text-slate-200 transition"
+    >
+      <div id="navPillChat" class="px-4 py-1 rounded-full bg-transparent transition">
+        <i class="ph ph-chat-circle-dots text-lg"></i>
+      </div>
+      <span class="text-[11px] font-medium">Chat IA</span>
+      <span id="chatMsgBadge" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-bold flex items-center justify-center">
+        0
+      </span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL DE CONFIGURAÇÕES (BOTTOM SHEET ANDROID) ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-lg bg-[#111827] border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl msg-animate max-h-[90dvh] overflow-y-auto">
+      <!-- Puxador estilo Bottom Sheet Android -->
+      <div class="w-10 h-1 bg-slate-700 rounded-full mx-auto sm:hidden"></div>
+
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+            <i class="ph-bold ph-key text-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-100">Configuração da API</h2>
+            <p class="text-xs text-slate-400">Modelo: <code class="text-emerald-400 font-mono">notrack-uncensored</code></p>
+          </div>
+        </div>
+        <button id="btnCloseSettings" class="p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800">
+          <i class="ph ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Campo API Key -->
+      <div class="space-y-1.5">
+        <label for="inputApiKey" class="block text-xs font-semibold text-slate-300">
+          Chave da API (Notrack AI)
+        </label>
+        <div class="relative flex items-center">
+          <input
+            id="inputApiKey"
+            type="password"
+            placeholder="sk-notrack-..."
+            autocomplete="off"
+            class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-2xl pl-3.5 pr-11 py-3 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none"
+          />
+          <button
+            type="button"
+            id="btnToggleKeyVisibility"
+            class="absolute right-2.5 p-2 text-slate-400 hover:text-slate-200"
+            title="Mostrar/Ocultar chave"
+          >
+            <i id="eyeIcon" class="ph ph-eye text-lg"></i>
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Salva localmente no seu dispositivo (<code class="text-slate-300">localStorage</code>). Endpoint: <span class="font-mono text-slate-300">api.notrack.ai/v1</span>
+        </p>
+      </div>
+
+      <!-- Toggle Modo Demonstração -->
+      <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+        <div class="pr-3">
+          <p class="text-xs font-semibold text-slate-200">Modo Demonstração Offline</p>
+          <p class="text-[11px] text-slate-400">Simula respostas com magnet links para testar o app sem chave.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input id="toggleDemoMode" type="checkbox" class="sr-only peer" />
+          <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+
+      <!-- Campo System Prompt -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label for="inputSystemPrompt" class="block text-xs font-semibold text-slate-300">
+            Prompt de Sistema (Personalidade da IA)
+          </label>
+          <button type="button" id="btnResetPrompt" class="text-[11px] text-emerald-400 hover:underline">
+            Restaurar padrão
+          </button>
+        </div>
+        <textarea
+          id="inputSystemPrompt"
+          rows="4"
+          class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-2xl p-3 text-xs text-slate-200 leading-relaxed focus:outline-none"
+        ></textarea>
+      </div>
+
+      <!-- Botões de Ação do Modal -->
+      <div class="flex items-center gap-2.5 pt-1">
+        <button
+          id="btnCancelSettings"
+          type="button"
+          class="flex-1 py-3 rounded-2xl text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 active:scale-98 transition"
+        >
+          Cancelar
+        </button>
+        <button
+          id="btnSaveSettings"
+          type="button"
+          class="flex-1 py-3 rounded-2xl text-sm font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-98 transition shadow-lg shadow-emerald-950/40"
+        >
+          Salvar Configurações
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO (LIMPAR CHAT) ==================== -->
+  <div id="confirmClearModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#111827] border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl msg-animate">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+          <i class="ph-bold ph-trash text-xl"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-100">Limpar histórico?</h3>
+          <p class="text-xs text-slate-400">Todas as mensagens deste chat serão apagadas.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="btnCancelClear" class="flex-1 py-2.5 rounded-2xl text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">
+          Cancelar
+        </button>
+        <button id="btnConfirmClear" class="flex-1 py-2.5 rounded-2xl text-sm font-semibold bg-rose-500 text-white hover:bg-rose-400">
+          Limpar tudo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST FEEDBACK (ANDROID SNACKBAR) ==================== -->
+  <div id="toast" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-slate-800 text-slate-100 border border-slate-700 px-4 py-2 rounded-full shadow-xl text-xs font-medium flex items-center gap-2">
+      <i id="toastIcon" class="ph-fill ph-check-circle text-emerald-400 text-base"></i>
+      <span id="toastMessage">Copiado!</span>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Constantes de Configuração
+      const API_ENDPOINT = 'https://api.notrack.ai/v1/chat/completions';
+      const MODEL_NAME = 'notrack-uncensored';
+
+      const STORAGE_KEYS = {
+        API_KEY: 'torrentlinks_api_key',
+        SYSTEM_PROMPT: 'torrentlinks_system_prompt',
+        DEMO_MODE: 'torrentlinks_demo_mode',
+        CHAT_HISTORY: 'torrentlinks_chat_history'
+      };
+
+      const DEFAULT_SYSTEM_PROMPT = `Você é o TorrentLinks AI, um assistente especializado em protocolos BitTorrent, organização de mídia, trackers, codecs (x265/HEVC, AV1, FLAC), clientes torrent (qBittorrent, LibreTorrent, Flud para Android) e magnet links.
+Regras de resposta:
+1. Seja direto, técnico e organizado, ideal para leitura rápida em telas de celular Android.
+2. Sempre que fornecer um link magnético, coloque o link completo começando com "magnet:?xt=urn:btih:..." em uma linha separada para que o aplicativo reconheça e crie botões de ação automática.
+3. Indique detalhes úteis quando aplicável: tamanho estimado, resolução/codec, saúde de seeds/peers e dicas de segurança (VPN, verificação de hash SHA-256).
+4. Responda em Português do Brasil.`;
+
+      // Estado da Aplicação
+      let state = {
+        activeView: 'home', // 'home' | 'chat'
+        apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
+        systemPrompt: localStorage.getItem(STORAGE_KEYS.SYSTEM_PROMPT) || DEFAULT_SYSTEM_PROMPT,
+        demoMode: localStorage.getItem(STORAGE_KEYS.DEMO_MODE) === 'true',
+        messages: [],
+        isGenerating: false
+      };
+
+      // Referências do DOM
+      const el = {
+        homeView: document.getElementById('homeView'),
+        homeSearchForm: document.getElementById('homeSearchForm'),
+        homeSearchInput: document.getElementById('homeSearchInput'),
+        btnContinueChat: document.getElementById('btnContinueChat'),
+        continueChatLabel: document.getElementById('continueChatLabel'),
+        recentMagnetsSection: document.getElementById('recentMagnetsSection'),
+        recentMagnetsCount: document.getElementById('recentMagnetsCount'),
+        recentMagnetsList: document.getElementById('recentMagnetsList'),
+        btnBackToHome: document.getElementById('btnBackToHome'),
+        appLogoIcon: document.getElementById('appLogoIcon'),
+        navTabHome: document.getElementById('navTabHome'),
+        navTabChat: document.getElementById('navTabChat'),
+        navPillHome: document.getElementById('navPillHome'),
+        navPillChat: document.getElementById('navPillChat'),
+        chatMsgBadge: document.getElementById('chatMsgBadge'),
+        chatContainer: document.getElementById('chatContainer'),
+        chatFooter: document.getElementById('chatFooter'),
+        chatForm: document.getElementById('chatForm'),
+        userInput: document.getElementById('userInput'),
+        btnSend: document.getElementById('btnSend'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        demoBadge: document.getElementById('demoBadge'),
+        settingsAlertDot: document.getElementById('settingsAlertDot'),
+        apiWarningBanner: document.getElementById('apiWarningBanner'),
+        btnBannerDemo: document.getElementById('btnBannerDemo'),
+        btnBannerConfig: document.getElementById('btnBannerConfig'),
+        btnOpenSettings: document.getElementById('btnOpenSettings'),
+        btnCloseSettings: document.getElementById('btnCloseSettings'),
+        btnCancelSettings: document.getElementById('btnCancelSettings'),
+        btnSaveSettings: document.getElementById('btnSaveSettings'),
+        settingsModal: document.getElementById('settingsModal'),
+        inputApiKey: document.getElementById('inputApiKey'),
+        btnToggleKeyVisibility: document.getElementById('btnToggleKeyVisibility'),
+        eyeIcon: document.getElementById('eyeIcon'),
+        toggleDemoMode: document.getElementById('toggleDemoMode'),
+        inputSystemPrompt: document.getElementById('inputSystemPrompt'),
+        btnResetPrompt: document.getElementById('btnResetPrompt'),
+        btnClearChat: document.getElementById('btnClearChat'),
+        confirmClearModal: document.getElementById('confirmClearModal'),
+        btnCancelClear: document.getElementById('btnCancelClear'),
+        btnConfirmClear: document.getElementById('btnConfirmClear'),
+        toast: document.getElementById('toast'),
+        toastIcon: document.getElementById('toastIcon'),
+        toastMessage: document.getElementById('toastMessage')
+      };
+
+      // ==================== INICIALIZAÇÃO ====================
+      function init() {
+        loadChatHistory();
+        updateConnectionUI();
+        renderAllMessages();
+        updateHomeDashboard();
+        switchView('home');
+      }
+
+      // ==================== NAVEGAÇÃO ENTRE INDEX (HOME) E CHAT ====================
+      function switchView(view) {
+        state.activeView = view;
+        const isHome = view === 'home';
+
+        if (isHome) {
+          el.homeView.classList.remove('hidden');
+          el.chatContainer.classList.add('hidden');
+          el.chatFooter.classList.add('hidden');
+          el.btnBackToHome.classList.add('hidden');
+
+          // Estilo aba ativa na Bottom Navigation
+          el.navTabHome.className = 'flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-emerald-400 transition';
+          el.navPillHome.className = 'px-4 py-1 rounded-full bg-emerald-500/15 transition';
+          el.navPillHome.innerHTML = '<i class="ph-fill ph-house text-lg"></i>';
+
+          el.navTabChat.className = 'relative flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-slate-400 hover:text-slate-200 transition';
+          el.navPillChat.className = 'px-4 py-1 rounded-full bg-transparent transition';
+          el.navPillChat.innerHTML = '<i class="ph ph-chat-circle-dots text-lg"></i>';
+
+          updateHomeDashboard();
+        } else {
+          el.homeView.classList.add('hidden');
+          el.chatContainer.classList.remove('hidden');
+          el.chatFooter.classList.remove('hidden');
+          el.btnBackToHome.classList.remove('hidden');
+
+          el.navTabChat.className = 'relative flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-emerald-400 transition';
+          el.navPillChat.className = 'px-4 py-1 rounded-full bg-emerald-500/15 transition';
+          el.navPillChat.innerHTML = '<i class="ph-fill ph-chat-circle-dots text-lg"></i>';
+
+          el.navTabHome.className = 'flex flex-col items-center gap-0.5 py-1 px-5 rounded-2xl text-slate-400 hover:text-slate-200 transition';
+          el.navPillHome.className = 'px-4 py-1 rounded-full bg-transparent transition';
+          el.navPillHome.innerHTML = '<i class="ph ph-house text-lg"></i>';
+
+          scrollToBottom();
+        }
+      }
+
+      function updateHomeDashboard() {
+        const userMessagesCount = state.messages.filter((m) => m.role === 'user').length;
+        if (userMessagesCount > 0) {
+          el.continueChatLabel.textContent = `Continuar conversa (${userMessagesCount} ${userMessagesCount === 1 ? 'pergunta' : 'perguntas'})`;
+          el.chatMsgBadge.textContent = userMessagesCount;
+          el.chatMsgBadge.classList.remove('hidden');
+        } else {
+          el.continueChatLabel.textContent = 'Abrir sala de chat';
+          el.chatMsgBadge.classList.add('hidden');
+        }
+
+        // Coleta os últimos magnet links encontrados no histórico
+        const allMagnets = [];
+        state.messages.forEach((m) => {
+          if (m.role === 'assistant') {
+            extractMagnetLinks(m.content).forEach((mag) => {
+              if (!allMagnets.includes(mag)) allMagnets.push(mag);
+            });
+          }
+        });
+
+        if (allMagnets.length > 0) {
+          el.recentMagnetsSection.classList.remove('hidden');
+          el.recentMagnetsCount.textContent = `${allMagnets.length} ${allMagnets.length === 1 ? 'encontrado' : 'encontrados'}`;
+          el.recentMagnetsList.innerHTML = allMagnets
+            .slice(-4)
+            .reverse()
+            .map((magnet) => {
+              const title = extractMagnetDisplayName(magnet);
+              const safeAttr = magnet.replace(/"/g, '&quot;');
+              return `
+                <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                      <i class="ph-bold ph-magnet text-base"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-slate-200 truncate">${title}</p>
+                      <p class="text-[10px] font-mono text-slate-500 truncate">${magnet}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-magnet="${safeAttr}" class="copy-magnet-btn p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-emerald-400 active:scale-95 transition" title="Copiar Magnet">
+                      <i class="ph ph-copy text-base"></i>
+                    </button>
+                    <a href="${safeAttr}" class="p-2 rounded-xl bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-95 transition" title="Abrir no Cliente">
+                      <i class="ph-bold ph-arrow-square-out text-base"></i>
+                    </a>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        } else {
+          el.recentMagnetsSection.classList.add('hidden');
+        }
+      }
+
+      // ==================== PERSISTÊNCIA ====================
+      function loadChatHistory() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.CHAT_HISTORY);
+          if (saved) {
+            state.messages = JSON.parse(saved);
+          }
+        } catch (e) {
+          console.error('Erro ao ler histórico:', e);
+          state.messages = [];
+        }
+
+        if (state.messages.length === 0) {
+          state.messages.push({
+            role: 'assistant',
+            content: 'Olá! Sou o **TorrentLinks AI** 🧲\n\nPosso ajudar você a encontrar magnet links de distros Linux, conteúdos open-source, organizar releases por codec/qualidade ou configurar seu cliente torrent no Android.\n\nToque em uma sugestão abaixo ou digite o que procura!',
+            timestamp: getFormattedTime()
+          });
+        }
+      }
+
+      function saveChatHistory() {
+        try {
+          // Mantém as últimas 40 mensagens para não estourar o storage
+          const trimmed = state.messages.slice(-40);
+          localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(trimmed));
+        } catch (e) {
+          console.warn('Não foi possível salvar histórico:', e);
+        }
+      }
+
+      // ==================== UI STATUS & MODAIS ====================
+      function updateConnectionUI() {
+        if (state.demoMode) {
+          el.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          el.statusText.textContent = 'Modo Demonstração Ativo';
+          el.demoBadge.classList.remove('hidden');
+          el.settingsAlertDot.classList.add('hidden');
+          el.apiWarningBanner.classList.add('hidden');
+        } else if (state.apiKey && state.apiKey.trim().length > 5) {
+          el.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          el.statusText.textContent = 'Conectado • notrack-uncensored';
+          el.demoBadge.classList.add('hidden');
+          el.settingsAlertDot.classList.add('hidden');
+          el.apiWarningBanner.classList.add('hidden');
+        } else {
+          el.statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
+          el.statusText.textContent = 'Chave API necessária';
+          el.demoBadge.classList.add('hidden');
+          el.settingsAlertDot.classList.remove('hidden');
+          el.apiWarningBanner.classList.remove('hidden');
+        }
+      }
+
+      function openSettingsModal() {
+        el.inputApiKey.value = state.apiKey;
+        el.inputSystemPrompt.value = state.systemPrompt;
+        el.toggleDemoMode.checked = state.demoMode;
+        el.settingsModal.classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        el.settingsModal.classList.add('hidden');
+      }
+
+      function showToast(message, isError = false) {
+        el.toastMessage.textContent = message;
+        el.toastIcon.className = isError
+          ? 'ph-fill ph-warning-circle text-rose-400 text-base'
+          : 'ph-fill ph-check-circle text-emerald-400 text-base';
+
+        el.toast.classList.remove('opacity-0', 'translate-y-2');
+        el.toast.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => {
+          el.toast.classList.remove('opacity-100', 'translate-y-0');
+          el.toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2400);
+      }
+
+      // ==================== DETECÇÃO E RENDERIZAÇÃO DE MAGNET LINKS ====================
+      function extractMagnetLinks(text) {
+        // Captura magnet:?xt=... até encontrar espaço, quebra de linha, aspas ou parêntese de fechamento
+        const magnetRegex = /(magnet:\?xt=urn:[a-zA-Z0-9]+:[a-zA-Z0-9]{32,40}[^\s"'<>)]*)/gi;
+        const matches = text.match(magnetRegex);
+        return matches ? [...new Set(matches)] : [];
+      }
+
+      function extractMagnetDisplayName(magnetUri) {
+        try {
+          const urlParams = new URLSearchParams(magnetUri.replace('magnet:?', ''));
+          const dn = urlParams.get('dn');
+          if (dn) return decodeURIComponent(dn.replace(/\+/g, ' '));
+        } catch (e) {
+          // Ignora falha de parse
+        }
+        return 'Torrent Magnet Link';
+      }
+
+      function formatMessageText(rawText) {
+        // Escapa HTML básico para evitar XSS
+        let safe = rawText
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+        // Formata blocos de código ```...```
+        safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
+          return `<pre class="my-2 p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto">${code.trim()}</pre>`;
+        });
+
+        // Formata código inline `...`
+        safe = safe.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-950/80 text-emerald-300 font-mono text-xs">$1</code>');
+
+        // Formata negrito **...**
+        safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
+
+        // Destaca visualmente a string do magnet link no corpo do texto
+        safe = safe.replace(
+          /(magnet:\?xt=urn:[a-zA-Z0-9]+:[a-zA-Z0-9]{32,40}[^\s"'<>)]*)/gi,
+          '<span class="block my-1.5 p-2 rounded-xl bg-slate-950/80 border border-emerald-500/30 font-mono text-[11px] text-emerald-300 break-all select-all">$1</span>'
+        );
+
+        // Converte quebras de linha em <br>
+        safe = safe.replace(/\n/g, '<br>');
+        return safe;
+      }
+
+      function createMagnetCardsHTML(magnets) {
+        if (!magnets || magnets.length === 0) return '';
+
+        return magnets.map((magnet) => {
+          const title = extractMagnetDisplayName(magnet);
+          const safeMagnetAttr = magnet.replace(/"/g, '&quot;');
+
+          return `
+            <div class="mt-2.5 p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/35 space-y-2.5 shadow-inner">
+              <div class="flex items-start gap-2">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <i class="ph-bold ph-magnet text-base"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold text-slate-100 truncate" title="${title}">${title}</p>
+                  <p class="text-[10px] font-mono text-slate-400 truncate">${magnet}</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <a
+                  href="${safeMagnetAttr}"
+                  class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition text-center"
+                >
+                  <i class="ph-bold ph-arrow-square-out text-sm"></i>
+                  <span>Abrir no Cliente</span>
+                </a>
+
+                <button
+                  type="button"
+                  data-magnet="${safeMagnetAttr}"
+                  class="copy-magnet-btn py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
+                >
+                  <i class="ph ph-copy text-sm text-emerald-400"></i>
+                  <span>Copiar Magnet</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAllMessages() {
+        el.chatContainer.innerHTML = '';
+        state.messages.forEach((msg) => appendMessageToDOM(msg, false));
+        scrollToBottom();
+      }
+
+      function appendMessageToDOM(msg, animate = true) {
+        const isUser = msg.role === 'user';
+        const wrapper = document.createElement('div');
+        wrapper.className = `flex flex-col ${isUser ? 'items-end' : 'items-start'} ${animate ? 'msg-animate' : ''}`;
+
+        const magnets = !isUser ? extractMagnetLinks(msg.content) : [];
+        const magnetCards = createMagnetCardsHTML(magnets);
+
+        if (isUser) {
+          wrapper.innerHTML = `
+            <div class="max-w-[85%] rounded-3xl rounded-br-md bg-emerald-600 text-white px-4 py-2.5 text-sm leading-relaxed shadow-md">
+              ${formatMessageText(msg.content)}
+            </div>
+            <span class="text-[10px] text-slate-500 mt-1 px-1">${msg.timestamp || ''}</span>
+          `;
+        } else {
+          const isError = msg.isError === true;
+          wrapper.innerHTML = `
+            <div class="flex items-end gap-2 max-w-[92%]">
+              <div class="w-7 h-7 rounded-full ${isError ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-800 text-emerald-400'} border border-slate-700/80 flex items-center justify-center shrink-0 mb-1">
+                <i class="ph-bold ${isError ? 'ph-warning' : 'ph-robot'} text-sm"></i>
+              </div>
+              <div class="flex-1 min-w-0 rounded-3xl rounded-bl-md ${isError ? 'bg-rose-950/40 border border-rose-500/40 text-rose-200' : 'bg-slate-800/90 border border-slate-700/70 text-slate-200'} px-4 py-3 text-sm leading-relaxed shadow-md">
+                <div>${formatMessageText(msg.content)}</div>
+                ${magnetCards}
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-500 mt-1 pl-10">${msg.timestamp || ''}</span>
+          `;
+        }
+
+        el.chatContainer.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function showTypingIndicator() {
+        const typingEl = document.createElement('div');
+        typingEl.id = 'typingIndicator';
+        typingEl.className = 'flex items-end gap-2 msg-animate';
+        typingEl.innerHTML = `
+          <div class="w-7 h-7 rounded-full bg-slate-800 text-emerald-400 border border-slate-700/80 flex items-center justify-center shrink-0">
+            <i class="ph-bold ph-robot text-sm"></i>
+          </div>
+          <div class="rounded-3xl rounded-bl-md bg-slate-800/90 border border-slate-700/70 px-4 py-3 flex items-center gap-2">
+            <div class="flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 dot-1"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400 dot-2"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400 dot-3"></span>
+            </div>
+            <span class="text-xs text-slate-400">Gerando resposta...</span>
+          </div>
+        `;
+        el.chatContainer.appendChild(typingEl);
+        scrollToBottom();
+      }
+
+      function removeTypingIndicator() {
+        const typingEl = document.getElementById('typingIndicator');
+        if (typingEl) typingEl.remove();
+      }
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          el.chatContainer.scrollTop = el.chatContainer.scrollHeight;
+        });
+      }
+
+      function getFormattedTime() {
+        const now = new Date();
+        return now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      // Sanitiza a API Key para garantir apenas caracteres ISO-8859-1 / ASCII válidos em headers HTTP
+      function sanitizeApiKey(rawKey) {
+        if (!rawKey) return '';
+        // Remove espaços, quebras de linha e caracteres Unicode fora do intervalo ASCII imprimível (ex: '…')
+        return rawKey.replace(/[^\x21-\x7E]/g, '').trim();
+      }
+
+      // ==================== INTEGRAÇÃO COM A API NOTRACK.AI ====================
+      async function sendMessage(text) {
+        const trimmed = text.trim();
+        if (!trimmed || state.isGenerating) return;
+
+        // Garante que estamos na tela de chat ao enviar uma mensagem
+        if (state.activeView !== 'chat') {
+          switchView('chat');
+        }
+
+        // Verifica se há chave configurada ou modo demo ativo
+        if (!state.apiKey && !state.demoMode) {
+          showToast('Configure sua API Key ou ative o Modo Demo', true);
+          openSettingsModal();
+          return;
+        }
+
+        // Valida a chave sanitizada antes de disparar o fetch
+        const cleanApiKey = sanitizeApiKey(state.apiKey);
+        if (!state.demoMode && (!cleanApiKey || cleanApiKey === 'sk-notrack-')) {
+          showToast('Chave API inválida ou incompleta (remova "…")', true);
+          openSettingsModal();
+          return;
+        }
+
+        // Adiciona mensagem do usuário
+        const userMsg = {
+          role: 'user',
+          content: trimmed,
+          timestamp: getFormattedTime()
+        };
+        state.messages.push(userMsg);
+        appendMessageToDOM(userMsg);
+        saveChatHistory();
+
+        // Reseta textarea
+        el.userInput.value = '';
+        el.userInput.style.height = 'auto';
+
+        // Bloqueia envio durante geração
+        state.isGenerating = true;
+        el.btnSend.disabled = true;
+        showTypingIndicator();
+
+        try {
+          let assistantReply = '';
+
+          if (state.demoMode) {
+            // Simulação realista no Modo Demonstração
+            await new Promise((r) => setTimeout(r, 950));
+            assistantReply = generateDemoResponse(trimmed);
+          } else {
+            // Prepara histórico para API compatível com OpenAI
+            const apiMessages = [
+              { role: 'system', content: state.systemPrompt },
+              ...state.messages
+                .filter((m) => !m.isError)
+                .slice(-12)
+                .map((m) => ({ role: m.role, content: m.content }))
+            ];
+
+            const response = await fetch(API_ENDPOINT, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${cleanApiKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                model: MODEL_NAME,
+                messages: apiMessages,
+                temperature: 0.7
+              })
+            });
+
+            if (!response.ok) {
+              let errorDetail = `HTTP ${response.status}`;
+              try {
+                const errJson = await response.json();
+                errorDetail = errJson.error?.message || errJson.message || errorDetail;
+              } catch (_) {}
+
+              if (response.status === 401) {
+                throw new Error('Chave API inválida ou expirada (Erro 401). Verifique suas configurações.');
+              } else if (response.status === 429) {
+                throw new Error('Limite de requisições atingido (Erro 429). Aguarde alguns segundos.');
+              } else {
+                throw new Error(`Falha na API (${errorDetail}).`);
+              }
+            }
+
+            const data = await response.json();
+            assistantReply = data?.choices?.[0]?.message?.content;
+
+            if (!assistantReply) {
+              throw new Error('A API retornou uma resposta vazia.');
+            }
+          }
+
+          removeTypingIndicator();
+
+          const botMsg = {
+            role: 'assistant',
+            content: assistantReply,
+            timestamp: getFormattedTime()
+          };
+          state.messages.push(botMsg);
+          appendMessageToDOM(botMsg);
+          saveChatHistory();
+          updateHomeDashboard();
+        } catch (err) {
+          removeTypingIndicator();
+          console.error('Erro na requisição:', err);
+
+          let friendlyError = err.message || 'Erro desconhecido ao conectar com a API.';
+          if (err.name === 'TypeError' && friendlyError.includes('fetch')) {
+            friendlyError = 'Erro de rede ou bloqueio de CORS no navegador. Verifique sua conexão ou teste em WebView Android / Modo Demonstração.';
+          }
+
+          const errorMsg = {
+            role: 'assistant',
+            content: `⚠️ **Não foi possível obter resposta:**\n${friendlyError}`,
+            timestamp: getFormattedTime(),
+            isError: true
+          };
+          state.messages.push(errorMsg);
+          appendMessageToDOM(errorMsg);
+        } finally {
+          state.isGenerating = false;
+          el.btnSend.disabled = false;
+        }
+      }
+
+      // Respostas simuladas para o Modo Demonstração
+      function generateDemoResponse(prompt) {
+        const lower = prompt.toLowerCase();
+
+        if (lower.includes('linux') || lower.includes('iso') || lower.includes('distro')) {
+          return `Aqui estão duas excelentes distros Linux leves com distribuição oficial via BitTorrent:\n\n**1. Linux Mint 22 Xfce (64-bit)** — Ideal para hardware modesto (~2.8 GB):\nmagnet:?xt=urn:btih:3b245504cf5f11bbdbe1201cea6a6a55a516c96c&dn=linuxmint-22-xfce-64bit.iso&tr=https%3A%2F%2Ftorrent.linuxmint.com%2Fannounce\n\n**2. Ubuntu 24.04.1 LTS Desktop** — Suporte de longo prazo (~5.7 GB):\nmagnet:?xt=urn:btih:2c6b6858d61da9543d4231a71db4b1c9264b0685&dn=ubuntu-24.04.1-desktop-amd64.iso&tr=https%3A%2F%2Ftorrent.ubuntu.com%2Fannounce\n\n💡 *Dica:* No Android, você pode abrir diretamente no **LibreTorrent** ou **Flud** tocando no botão abaixo.`;
+        }
+
+        if (lower.includes('qbittorrent') || lower.includes('configurar')) {
+          return `Para extrair velocidade máxima e privacidade no **qBittorrent** (ou clientes Android como LibreTorrent):\n\n1. **Conexão & Porta:** Ative **UPnP / NAT-PMP** ou configure Port Forwarding no roteador (porta entre \`49152–65535\`).\n2. **Descoberta de Peers:** Mantenha **DHT**, **PeX (Peer Exchange)** e **Local Peer Discovery** ativados para encontrar seeds mesmo sem trackers.\n3. **Criptografia:** Em *BitTorrent > Modo de Criptografia*, selecione **Preferir criptografia**.\n4. **Limites:** Limite o upload a ~80% da sua banda máxima para não saturar o download.`;
+        }
+
+        return `**[Modo Demonstração]** Aqui está um exemplo de como os resultados aparecem com detecção automática de Magnet Links:\n\n**Big Buck Bunny 4K 60fps (Open Movie - Blender Foundation)**\n• **Formato:** MP4 / H.264 • 4K UHD (3840x2160)\n• **Tamanho:** ~645 MB\n\nmagnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny+4K&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce\n\nPara usar a IA real sem limitações, toque na **engrenagem** no topo e insira sua chave \`sk-notrack-...\`.`;
+      }
+
+      // ==================== COPIAR MAGNET LINK (COMPATÍVEL COM ANDROID WEBVIEW) ====================
+      function copyToClipboard(text, buttonEl) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        textarea.setSelectionRange(0, 99999);
+
+        let success = false;
+        try {
+          success = document.execCommand('copy');
+        } catch (err) {
+          console.error('Falha ao copiar:', err);
+        }
+        document.body.removeChild(textarea);
+
+        if (success) {
+          showToast('Magnet link copiado!');
+          if (buttonEl) {
+            const originalHTML = buttonEl.innerHTML;
+            buttonEl.innerHTML = `<i class="ph-bold ph-check text-sm text-emerald-400"></i><span class="text-emerald-300">Copiado!</span>`;
+            setTimeout(() => {
+              buttonEl.innerHTML = originalHTML;
+            }, 1800);
+          }
+        } else {
+          showToast('Não foi possível copiar automaticamente', true);
+        }
+      }
+
+      // ==================== EVENT LISTENERS ====================
+      // Navegação Home <-> Chat
+      el.navTabHome.addEventListener('click', () => switchView('home'));
+      el.navTabChat.addEventListener('click', () => switchView('chat'));
+      el.btnBackToHome.addEventListener('click', () => switchView('home'));
+      el.appLogoIcon.addEventListener('click', () => switchView('home'));
+      el.btnContinueChat.addEventListener('click', () => switchView('chat'));
+
+      // Busca direta pela tela inicial (Index)
+      el.homeSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const query = el.homeSearchInput.value.trim();
+        if (!query) {
+          switchView('chat');
+          el.userInput.focus();
+          return;
+        }
+        el.homeSearchInput.value = '';
+        sendMessage(query);
+      });
+
+      // Cards de categoria na tela inicial
+      document.querySelectorAll('.home-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const prompt = btn.getAttribute('data-prompt');
+          if (prompt) sendMessage(prompt);
+        });
+      });
+
+      // Copiar magnet link também a partir da lista de recentes na Home
+      el.recentMagnetsList.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.copy-magnet-btn');
+        if (copyBtn) {
+          const magnet = copyBtn.getAttribute('data-magnet');
+          if (magnet) copyToClipboard(magnet, copyBtn);
+        }
+      });
+
+      // Auto-ajuste de altura do textarea no Android
+      el.userInput.addEventListener('input', function () {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 112) + 'px';
+      });
+
+      // Enviar com Enter (sem Shift) em teclados físicos ou botão Enter
+      el.userInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage(el.userInput.value);
+        }
+      });
+
+      el.chatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        sendMessage(el.userInput.value);
+      });
+
+      // Chips de sugestão rápida
+      document.querySelectorAll('.chip-btn').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const prompt = chip.getAttribute('data-prompt');
+          if (prompt) sendMessage(prompt);
+        });
+      });
+
+      // Delegação de evento para botões "Copiar Magnet" dinâmicos
+      el.chatContainer.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.copy-magnet-btn');
+        if (copyBtn) {
+          const magnet = copyBtn.getAttribute('data-magnet');
+          if (magnet) copyToClipboard(magnet, copyBtn);
+        }
+      });
+
+      // Controles do Modal de Configurações
+      el.btnOpenSettings.addEventListener('click', openSettingsModal);
+      el.btnBannerConfig.addEventListener('click', openSettingsModal);
+      el.btnCloseSettings.addEventListener('click', closeSettingsModal);
+      el.btnCancelSettings.addEventListener('click', closeSettingsModal);
+
+      el.btnBannerDemo.addEventListener('click', () => {
+        state.demoMode = true;
+        localStorage.setItem(STORAGE_KEYS.DEMO_MODE, 'true');
+        updateConnectionUI();
+        showToast('Modo Demonstração ativado!');
+      });
+
+      el.btnToggleKeyVisibility.addEventListener('click', () => {
+        const isPassword = el.inputApiKey.type === 'password';
+        el.inputApiKey.type = isPassword ? 'text' : 'password';
+        el.eyeIcon.className = isPassword ? 'ph ph-eye-slash text-lg' : 'ph ph-eye text-lg';
+      });
+
+      el.btnResetPrompt.addEventListener('click', () => {
+        el.inputSystemPrompt.value = DEFAULT_SYSTEM_PROMPT;
+        showToast('Prompt padrão restaurado');
+      });
+
+      el.btnSaveSettings.addEventListener('click', () => {
+        const rawInput = el.inputApiKey.value;
+        const sanitizedKey = sanitizeApiKey(rawInput);
+
+        if (rawInput.includes('…')) {
+          showToast('Aviso: reticências "…" foram removidas da chave', true);
+        }
+
+        state.apiKey = sanitizedKey;
+        el.inputApiKey.value = sanitizedKey;
+        state.systemPrompt = el.inputSystemPrompt.value.trim() || DEFAULT_SYSTEM_PROMPT;
+        state.demoMode = el.toggleDemoMode.checked;
+
+        localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
+        localStorage.setItem(STORAGE_KEYS.SYSTEM_PROMPT, state.systemPrompt);
+        localStorage.setItem(STORAGE_KEYS.DEMO_MODE, String(state.demoMode));
+
+        updateConnectionUI();
+        closeSettingsModal();
+        showToast('Configurações salvas!');
+      });
+
+      // Fechar modal ao tocar no fundo escuro
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) closeSettingsModal();
+      });
+
+      // Limpar histórico do chat
+      el.btnClearChat.addEventListener('click', () => {
+        el.confirmClearModal.classList.remove('hidden');
+      });
+
+      el.btnCancelClear.addEventListener('click', () => {
+        el.confirmClearModal.classList.add('hidden');
+      });
+
+      el.btnConfirmClear.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEYS.CHAT_HISTORY);
+        state.messages = [];
+        loadChatHistory();
+        renderAllMessages();
+        updateHomeDashboard();
+        el.confirmClearModal.classList.add('hidden');
+        showToast('Histórico limpo!');
+      });
+
+      // Inicializa o app
+      init();
+    })();
+  </script>
+</body>
+</html>
